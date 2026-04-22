@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Data Layer Comparison</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f8f9fb;
+    --surface: #ffffff;
+    --border: #e2e6ed;
+    --text: #1a202c;
+    --muted: #6b7280;
+    --navy: #1b2a4a;
+    --blue: #2e5fa3;
+    --blue-light: #e8f0fb;
+    --purple: #534ab7;
+    --purple-light: #eeedfe;
+    --teal: #0f6e56;
+    --teal-light: #e1f5ee;
+    --coral: #993c1d;
+    --coral-light: #faece7;
+    --amber: #854f0b;
+    --amber-light: #faeeda;
+    --green: #3b6d11;
+    --green-light: #eaf3de;
+    --red: #a32d2d;
+    --red-light: #fcebeb;
+    --gray-light: #f1efe8;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d26;
+      --border: #2d3244;
+      --text: #e8e6de;
+      --muted: #9c9a92;
+      --navy: #b5d4f4;
+      --blue: #85b7eb;
+      --blue-light: #0c447c;
+      --purple: #afa9ec;
+      --purple-light: #26215c;
+      --teal: #5dcaa5;
+      --teal-light: #04342c;
+      --coral: #f0997b;
+      --coral-light: #4a1b0c;
+      --amber: #ef9f27;
+      --amber-light: #412402;
+      --green: #97c459;
+      --green-light: #173404;
+      --red: #f09595;
+      --red-light: #501313;
+      --gray-light: #2c2c2a;
+    }
+  }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 24px 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  h1 { font-size: 22px; font-weight: 500; color: var(--navy); margin-bottom: 4px; }
+  h2 { font-size: 16px; font-weight: 500; color: var(--navy); margin-bottom: 12px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 24px; flex-wrap: wrap; }
+  .tab {
+    padding: 7px 16px; border-radius: 20px; border: 1.5px solid var(--border);
+    background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 500;
+    color: var(--muted); transition: all .15s;
+  }
+  .tab:hover { border-color: var(--blue); color: var(--blue); }
+  .tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* cards grid */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border-radius: 20px; letter-spacing: .3px;
+  }
+  .card-title { font-size: 15px; font-weight: 500; }
+  .card-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .card p { font-size: 13px; line-height: 1.65; color: var(--muted); }
+
+  /* tier badges */
+  .t-cdl    { background: var(--blue-light);   color: var(--blue); }
+  .t-rag    { background: var(--teal-light);   color: var(--teal); }
+  .t-mcp    { background: var(--purple-light); color: var(--purple); }
+  .t-gk     { background: var(--coral-light);  color: var(--coral); }
+  .t-kg     { background: var(--amber-light);  color: var(--amber); }
+  .t-vec    { background: var(--green-light);  color: var(--green); }
+  .t-cache  { background: var(--gray-light);   color: var(--muted); }
+
+  /* comparison table */
+  .tbl-wrap { overflow-x: auto; margin-bottom: 28px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: var(--navy); color: #fff;
+    padding: 10px 14px; text-align: left; font-weight: 500;
+    white-space: nowrap;
+  }
+  th:first-child { border-radius: 8px 0 0 0; }
+  th:last-child  { border-radius: 0 8px 0 0; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: var(--bg); }
+  .dim { color: var(--muted); font-size: 12px; }
+
+  /* signal dots */
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .dot-green  { background: #3b6d11; }
+  .dot-yellow { background: #854f0b; }
+  .dot-red    { background: #a32d2d; }
+  .dot-blue   { background: #2e5fa3; }
+
+  /* use-case matrix */
+  .matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .uc-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .uc-title { font-weight: 500; font-size: 13px; margin-bottom: 10px; }
+  .uc-row   { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; }
+  .uc-name  { color: var(--muted); }
+  .star     { color: #ef9f27; letter-spacing: 1px; }
+
+  /* verdict */
+  .verdict-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .verdict-card {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid var(--border); padding: 16px;
+  }
+  .verdict-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .verdict-card ul { padding-left: 16px; }
+  .verdict-card li { font-size: 12px; color: var(--muted); margin-bottom: 4px; line-height: 1.5; }
+
+  /* flow diagram */
+  .flow { display: flex; flex-direction: column; gap: 0; align-items: flex-start; max-width: 620px; }
+  .flow-step {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 12px 16px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    width: 100%; margin-bottom: 0;
+  }
+  .flow-connector {
+    width: 2px; background: var(--border); height: 20px;
+    margin-left: 27px;
+  }
+  .step-num {
+    flex-shrink: 0; width: 26px; height: 26px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 500; color: #fff;
+  }
+  .step-body { flex: 1; }
+  .step-title { font-weight: 500; font-size: 13px; margin-bottom: 2px; }
+  .step-desc  { font-size: 12px; color: var(--muted); }
+  .step-code  {
+    margin-top: 6px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; font-family: monospace;
+    font-size: 11px; color: var(--muted); white-space: pre-wrap;
+  }
+
+  .section-label {
+    font-size: 11px; font-weight: 500; text-transform: uppercase;
+    letter-spacing: .8px; color: var(--muted); margin-bottom: 12px;
+  }
+
+  /* toggle detail */
+  details summary { cursor: pointer; font-size: 12px; color: var(--blue); margin-top: 8px; list-style: none; }
+  details summary::before { content: "+ "; }
+  details[open] summary::before { content: "- "; }
+  details p { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<h1>AI Data Layer — Full Comparison</h1>
+<p class="subtitle">CDL · RAG · MCP · GraphRAG · Knowledge Graph · Vector DB · Semantic Cache — how they differ, when to use each, and how they combine.</p>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('overview')">Overview</button>
+  <button class="tab" onclick="showTab('flows')">How each works</button>
+  <button class="tab" onclick="showTab('matrix')">Capability matrix</button>
+  <button class="tab" onclick="showTab('usecases')">Use-case fit</button>
+  <button class="tab" onclick="showTab('combine')">How to combine</button>
+  <button class="tab" onclick="showTab('verdict')">When to use what</button>
+</div>
+
+<!-- ═══════════════════════════════ OVERVIEW ═══════════════════════════════ -->
+<div id="tab-overview" class="tab-content active">
+  <p class="section-label">What each one is</p>
+  <div class="cards">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-cdl">CDL</span>
+        <span class="card-title">Cognitive Data Layer</span>
+      </div>
+      <p class="card-sub">Orchestration service between agent and all data stores</p>
+      <p>Interprets the query, fans out to multiple stores in parallel, ranks and filters results by semantic similarity + recency + trust + entity overlap, and packages a compact structured context object. The model call happens only after CDL has done all that work.</p>
+      <details><summary>Key distinction</summary><p>CDL is the only pattern that is explicitly <strong>multi-store</strong>, <strong>ranking-aware</strong>, and <strong>observable by design</strong>. Every other pattern is a component CDL can orchestrate.</p></details>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-rag">RAG</span>
+        <span class="card-title">Retrieval-Augmented Generation</span>
+      </div>
+      <p class="card-sub">Embed query → vector search → inject chunks → generate</p>
+      <p>The foundational pattern. Embeds the query, finds nearest vectors in a single store, appends raw chunks to the prompt, calls the model. Simple, well-understood, and the baseline everything else is measured against.</p>
+      <details><summary>Key limitation</summary><p>Single-store. No routing logic. No ranking beyond cosine distance. No session awareness. Chunk quality directly determines answer quality — there is no recovery layer.</p></details>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-mcp">MCP</span>
+        <span class="card-title">Model Context Protocol</span>
+      </div>
+      <p class="card-sub">Anthropic standard for model ↔ tool communication</p>
+      <p>A protocol, not a retrieval system. Defines how a model requests tool calls and how results return. MCP servers expose resources (files, APIs, DBs) as callable tools the model can invoke mid-generation. The model decides when to call and what to call.</p>
+      <details><summary>Key distinction</summary><p>MCP is model-driven — the LLM chooses what to fetch at generation time. CDL/RAG are pipeline-driven — retrieval happens before the model call. Both are valid; they solve different control-flow problems.</p></details>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-gk">GraphRAG</span>
+        <span class="card-title">Graph-augmented RAG</span>
+      </div>
+      <p class="card-sub">Vector search + knowledge graph traversal combined</p>
+      <p>Extends RAG by adding a graph layer (Neo4j, or Microsoft's GraphRAG approach). Retrieves chunks semantically then traverses entity relationships to pull connected context. Better for questions that require multi-hop reasoning across related entities.</p>
+      <details><summary>Key limitation</summary><p>Graph construction and maintenance is expensive. Relationship extraction quality is unpredictable. Adds significant operational complexity for marginal gain unless your domain is genuinely graph-shaped (e.g. supply chains, org charts, biomedical).</p></details>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-kg">Knowledge Graph</span>
+        <span class="card-title">Structured entity store</span>
+      </div>
+      <p class="card-sub">Subject–predicate–object triples, queryable via SPARQL/Cypher</p>
+      <p>Stores explicit relationships between entities as triples. Highly precise for structured reasoning but brittle — knowledge must be extracted and curated manually or via NLP pipelines. No semantic fuzzy retrieval unless combined with embeddings.</p>
+      <details><summary>Best fit</summary><p>Compliance domains where relationships must be auditable and exact. CDL's <code>facts</code> table is a lightweight version of this pattern.</p></details>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-vec">Vector DB only</span>
+        <span class="card-title">Pure semantic store</span>
+      </div>
+      <p class="card-sub">Pinecone · Weaviate · Qdrant · Milvus standalone</p>
+      <p>Using a vector database as the sole data layer. Fast to set up, works well for homogeneous content. Falls apart when queries require freshness, structured facts, session context, or trust weighting — all of which need additional stores or metadata.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-cache">Semantic Cache</span>
+        <span class="card-title">LLM response cache</span>
+      </div>
+      <p class="card-sub">GPTCache · Redis semantic similarity cache</p>
+      <p>Caches LLM responses keyed on semantic similarity of the query, not exact match. Dramatically reduces latency and cost for repeated similar queries. Not a retrieval pattern — it bypasses retrieval entirely when a cached answer is close enough.</p>
+      <details><summary>Role in CDL</summary><p>CDL's Redis layer implements this. A semantic cache is a component, not a system — it belongs inside a larger architecture like CDL, not as a standalone solution.</p></details>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ FLOWS ═══════════════════════════════ -->
+<div id="tab-flows" class="tab-content">
+  <p class="section-label">Step-by-step — what happens when a query arrives</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:28px">
+
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <span class="badge t-rag" style="font-size:12px">RAG</span>
+        <span style="font-size:13px;font-weight:500">Basic RAG flow</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="step-num" style="background:#0f6e56">1</div>
+          <div class="step-body"><div class="step-title">Embed query</div><div class="step-desc">query → embedding vector via model API or local model</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#0f6e56">2</div>
+          <div class="step-body"><div class="step-title">Vector search</div><div class="step-desc">cosine similarity in one store, top-k chunks returned</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#0f6e56">3</div>
+          <div class="step-body"><div class="step-title">Stuff prompt</div><div class="step-desc">chunks appended raw to system or user prompt</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#0f6e56">4</div>
+          <div class="step-body"><div class="step-title">Generate</div><div class="step-desc">model call with augmented prompt</div></div>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px">4 steps. No routing, no ranking, no session. Works for homogeneous content.</p>
+    </div>
+
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <span class="badge t-mcp" style="font-size:12px">MCP</span>
+        <span style="font-size:13px;font-weight:500">MCP flow</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="step-num" style="background:#534ab7">1</div>
+          <div class="step-body"><div class="step-title">Initial prompt</div><div class="step-desc">user message + tool definitions sent to model</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#534ab7">2</div>
+          <div class="step-body"><div class="step-title">Model decides</div><div class="step-desc">model emits tool_use block: which tool, which args</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#534ab7">3</div>
+          <div class="step-body"><div class="step-title">Tool executes</div><div class="step-desc">MCP server calls DB / API / file system</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#534ab7">4</div>
+          <div class="step-body"><div class="step-title">Result returned</div><div class="step-desc">tool_result sent back; model continues generation</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#534ab7">5</div>
+          <div class="step-body"><div class="step-title">Repeat if needed</div><div class="step-desc">model may call more tools before final answer</div></div>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px">Model-driven. Retrieval happens inside generation, not before it. Latency adds per tool call.</p>
+    </div>
+
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <span class="badge t-cdl" style="font-size:12px">CDL</span>
+        <span style="font-size:13px;font-weight:500">CDL flow</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">1</div>
+          <div class="step-body"><div class="step-title">Interpret</div><div class="step-desc">intent · entities · freshness · source routing · confidence score</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">2</div>
+          <div class="step-body"><div class="step-title">Fan-out retrieval</div><div class="step-desc">Postgres + Qdrant + Redis in parallel via asyncio.gather</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">3</div>
+          <div class="step-body"><div class="step-title">Rank</div><div class="step-desc">semantic + recency + trust + entity + source priority</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">4</div>
+          <div class="step-body"><div class="step-title">Build context</div><div class="step-desc">dedupe · token budget · structured JSON payload</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">5</div>
+          <div class="step-body"><div class="step-title">Model call</div><div class="step-desc">one call, compact context, model has everything it needs</div></div>
+        </div>
+        <div class="flow-connector"></div>
+        <div class="flow-step">
+          <div class="step-num" style="background:#2e5fa3">6</div>
+          <div class="step-body"><div class="step-title">Async post-process</div><div class="step-desc">log · cache · update memory · trigger eval worker</div></div>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px">Pipeline-driven. Retrieval fully done before model call. Every stage traced.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ MATRIX ═══════════════════════════════ -->
+<div id="tab-matrix" class="tab-content">
+  <p class="section-label">Capability comparison across all patterns</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th><span class="badge t-cdl">CDL</span></th>
+          <th><span class="badge t-rag">RAG</span></th>
+          <th><span class="badge t-mcp">MCP</span></th>
+          <th><span class="badge t-gk">GraphRAG</span></th>
+          <th><span class="badge t-kg">Knowledge Graph</span></th>
+          <th><span class="badge t-vec">Vector DB only</span></th>
+          <th><span class="badge t-cache">Semantic Cache</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Multi-store retrieval</strong><br><span class="dim">queries multiple DBs per request</span></td>
+          <td><span class="dot dot-green"></span>Native</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-yellow"></span>Via tools</td>
+          <td><span class="dot dot-yellow"></span>2 stores</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Query routing</strong><br><span class="dim">selects stores based on intent</span></td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-blue"></span>Model decides</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Composite ranking</strong><br><span class="dim">sim + recency + trust + entity</span></td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-red"></span>Cosine only</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-yellow"></span>Partial</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Session / memory</strong><br><span class="dim">user context across turns</span></td>
+          <td><span class="dot dot-green"></span>Yes (Redis)</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-yellow"></span>Via tools</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Structured facts</strong><br><span class="dim">subject–predicate–object store</span></td>
+          <td><span class="dot dot-green"></span>Yes (Postgres)</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-yellow"></span>Via tools</td>
+          <td><span class="dot dot-green"></span>Yes (graph)</td>
+          <td><span class="dot dot-green"></span>Primary use</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Trust / provenance</strong><br><span class="dim">source credibility weighting</span></td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-yellow"></span>Partial</td>
+          <td><span class="dot dot-yellow"></span>Manual</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Token efficiency</strong><br><span class="dim">compact context vs raw dump</span></td>
+          <td><span class="dot dot-green"></span>Structured payload</td>
+          <td><span class="dot dot-red"></span>Raw chunks</td>
+          <td><span class="dot dot-yellow"></span>Depends</td>
+          <td><span class="dot dot-yellow"></span>Medium</td>
+          <td><span class="dot dot-red"></span>No help</td>
+          <td><span class="dot dot-red"></span>No help</td>
+          <td><span class="dot dot-green"></span>Skips model call</td>
+        </tr>
+        <tr>
+          <td><strong>Observability</strong><br><span class="dim">traces per stage, latency breakdown</span></td>
+          <td><span class="dot dot-green"></span>OTEL native</td>
+          <td><span class="dot dot-red"></span>None built-in</td>
+          <td><span class="dot dot-yellow"></span>Partial</td>
+          <td><span class="dot dot-red"></span>Limited</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Multi-hop reasoning</strong><br><span class="dim">follow entity relationships</span></td>
+          <td><span class="dot dot-yellow"></span>Via facts table</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-blue"></span>Model navigates</td>
+          <td><span class="dot dot-green"></span>Native</td>
+          <td><span class="dot dot-green"></span>Native</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+        <tr>
+          <td><strong>Setup complexity</strong><br><span class="dim">time to first working demo</span></td>
+          <td><span class="dot dot-yellow"></span>3–5 days</td>
+          <td><span class="dot dot-green"></span>Hours</td>
+          <td><span class="dot dot-yellow"></span>1–2 days</td>
+          <td><span class="dot dot-red"></span>1–2 weeks</td>
+          <td><span class="dot dot-red"></span>Weeks</td>
+          <td><span class="dot dot-green"></span>Hours</td>
+          <td><span class="dot dot-green"></span>Hours</td>
+        </tr>
+        <tr>
+          <td><strong>Operational cost</strong><br><span class="dim">infra to run at scale</span></td>
+          <td><span class="dot dot-yellow"></span>Medium (3 stores)</td>
+          <td><span class="dot dot-green"></span>Low</td>
+          <td><span class="dot dot-green"></span>Low</td>
+          <td><span class="dot dot-red"></span>High</td>
+          <td><span class="dot dot-red"></span>High</td>
+          <td><span class="dot dot-green"></span>Low</td>
+          <td><span class="dot dot-green"></span>Very low</td>
+        </tr>
+        <tr>
+          <td><strong>Deterministic retrieval</strong><br><span class="dim">same query → same result</span></td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-red"></span>No — model decides</td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-green"></span>Yes</td>
+          <td><span class="dot dot-yellow"></span>Near-match</td>
+        </tr>
+        <tr>
+          <td><strong>Real-time data</strong><br><span class="dim">live APIs / streaming sources</span></td>
+          <td><span class="dot dot-yellow"></span>Via ingestion job</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-green"></span>Yes (live tools)</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+          <td><span class="dot dot-red"></span>No</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:11px;color:var(--muted)">
+    <span class="dot dot-green"></span>Strong &nbsp;
+    <span class="dot dot-yellow"></span>Partial / with effort &nbsp;
+    <span class="dot dot-red"></span>Not supported &nbsp;
+    <span class="dot dot-blue"></span>Model-driven (non-deterministic)
+  </p>
+</div>
+
+<!-- ═══════════════════════════════ USE CASES ═══════════════════════════════ -->
+<div id="tab-usecases" class="tab-content">
+  <p class="section-label">Which pattern fits which problem</p>
+  <div class="matrix">
+
+    <div class="uc-card">
+      <div class="uc-title">Customer support agent</div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★★☆☆</span></div>
+      <div class="uc-row"><span class="uc-name">MCP</span><span class="star">★★★☆☆</span></div>
+      <div class="uc-row"><span class="uc-name">GraphRAG</span><span class="star">★★☆☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Needs session context, product facts, and recency — CDL's sweet spot. RAG works but lacks session. MCP works for live CRM lookups.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Document Q&A (single corpus)</div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">Vector DB</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">MCP</span><span class="star">★★☆☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">RAG is the right complexity level. CDL adds value only if you need trust weighting or multi-source answers.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Sales / CRM intelligence</div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">MCP</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★☆☆☆</span></div>
+      <div class="uc-row"><span class="uc-name">KG</span><span class="star">★★★☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Needs structured CRM facts + semantic search + session — exactly CDL. MCP good for live Salesforce calls.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Code assistant / IDE agent</div>
+      <div class="uc-row"><span class="uc-name">MCP</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">MCP wins — needs live file system access, running terminals, real-time tool calls. RAG for static codebase search.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Biomedical / scientific research</div>
+      <div class="uc-row"><span class="uc-name">GraphRAG</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">KG</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★☆☆</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★★☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Multi-hop entity reasoning (gene → protein → drug → disease) is graph-native. GraphRAG or KG is the right tool.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">High-traffic chatbot (cost-sensitive)</div>
+      <div class="uc-row"><span class="uc-name">Semantic Cache</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">RAG + cache</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Semantic cache first — skips model calls entirely for repeated queries. CDL includes this in its Redis layer.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Compliance / legal assistant</div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">KG</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">GraphRAG</span><span class="star">★★★☆☆</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★☆☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Needs trust scores, valid_from/valid_to on facts, source provenance, and full audit traces — CDL's facts table + OTEL.</p>
+    </div>
+
+    <div class="uc-card">
+      <div class="uc-title">Personal assistant / productivity</div>
+      <div class="uc-row"><span class="uc-name">MCP</span><span class="star">★★★★★</span></div>
+      <div class="uc-row"><span class="uc-name">CDL</span><span class="star">★★★★☆</span></div>
+      <div class="uc-row"><span class="uc-name">RAG</span><span class="star">★★☆☆☆</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Needs live calendar, email, files — real-time tool calls. MCP is purpose-built for this. CDL handles memory and context packaging.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ COMBINE ═══════════════════════════════ -->
+<div id="tab-combine" class="tab-content">
+  <p class="section-label">How these patterns combine in production systems</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-bottom:28px">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-cdl">CDL</span>
+        <span style="font-size:11px;color:var(--muted)">+</span>
+        <span class="badge t-mcp">MCP</span>
+      </div>
+      <p style="font-size:13px;font-weight:500;margin-bottom:8px">Pre-retrieval + live tools</p>
+      <p>CDL handles static and semi-static knowledge — documents, facts, session history. MCP handles live data — current calendar events, real-time API responses, file system state. CDL packages the static context; the model uses MCP tools mid-generation when it needs live data.</p>
+      <div class="step-code">CDL context → model call
+  model: "need live price" → MCP tool call → Stripe API
+  result merged into final answer</div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Best for: enterprise agents that need both historical knowledge and live data.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-cdl">CDL</span>
+        <span style="font-size:11px;color:var(--muted)">+</span>
+        <span class="badge t-gk">GraphRAG</span>
+      </div>
+      <p style="font-size:13px;font-weight:500;margin-bottom:8px">CDL orchestrates graph retrieval</p>
+      <p>CDL's qdrant_retriever is replaced or augmented with a graph retriever. For queries classified as "compare" or multi-entity, CDL routes to the graph store. CDL's ranking layer scores graph results alongside vector results.</p>
+      <div class="step-code">intent=compare → graph_retriever.fetch(plan)
+  graph candidates merged with qdrant candidates
+  ranked together by CDL scorer</div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">Best for: domains with rich entity relationships (biomedical, supply chain, org charts).</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-rag">RAG</span>
+        <span style="font-size:11px;color:var(--muted)">+</span>
+        <span class="badge t-cache">Semantic Cache</span>
+      </div>
+      <p style="font-size:13px;font-weight:500;margin-bottom:8px">RAG with cache layer</p>
+      <p>The cheapest effective upgrade to basic RAG. Before embedding the query, check Redis for a semantically similar cached response. Cache hit rate of 20–40% is achievable for most domain-specific deployments. Dramatically reduces cost and latency at scale.</p>
+      <div class="step-code">query → redis semantic check
+  hit:  return cached answer
+  miss: full RAG pipeline → cache result</div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px">CDL includes this natively — Redis retriever handles it.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="badge t-kg">Knowledge Graph</span>
+        <span style="font-size:11px;color:var(--muted)">+</span>
+        <span class="badge t-vec">Vector DB</span>
+      </div>
+      <p style="font-size:13px;font-weight:500;margin-bottom:8px">Hybrid KG + semantic</p>
+      <p>Classic GraphRAG pattern. Vector search finds candidate entities by semantic similarity; graph traversal finds related entities via explicit relationships. Effective for scientific literature where a paper's content (semantic) and citations (graph) are both relevant.</p>
+      <div class="step-code">embed query → vector search → top-k entities
+  graph traverse from each entity → related nodes
+  merge, dedupe, rank by combined score</div>
+    </div>
+
+    <div class="card" style="grid-column: 1 / -1">
+      <p style="font-size:13px;font-weight:500;margin-bottom:12px">Full production architecture — what large-scale AI agents actually run</p>
+      <div class="step-code" style="font-size:12px">
+Request arrives
+  └─ CDL API gateway (auth, rate-limit, OTEL)
+       └─ Query Interpreter (intent, entities, routing, confidence)
+            └─ Retrieval Orchestrator (asyncio.gather)
+                 ├─ Postgres retriever     (structured facts, trust scores)
+                 ├─ Qdrant retriever       (semantic, hybrid sparse+dense)
+                 ├─ Redis retriever        (session, hot cache)
+                 └─ [optional] Graph retriever (Neo4j for multi-hop)
+            └─ Ranking Engine (sim + recency + trust + entity)
+            └─ Context Builder (dedupe, token budget, structured payload)
+            └─ LLM call
+                 └─ [optional] MCP tools mid-generation (live APIs, file system)
+            └─ Async post-processing
+                 ├─ query_logs (Postgres)
+                 ├─ cache result (Redis)
+                 ├─ memory write (if policy met)
+                 └─ eval worker (nDCG scoring, nightly)
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ VERDICT ═══════════════════════════════ -->
+<div id="tab-verdict" class="tab-content">
+  <p class="section-label">Decision guide — pick the right tool</p>
+
+  <div class="verdict-grid">
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-rag">RAG</span>
+        <span style="font-size:13px;font-weight:500">Start here</span>
+      </div>
+      <ul>
+        <li>Single corpus, homogeneous content</li>
+        <li>No session, no structured facts needed</li>
+        <li>Time to demo matters more than quality ceiling</li>
+        <li>Small team, limited infra budget</li>
+        <li>Document search, FAQ, basic Q&A</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-cdl">CDL</span>
+        <span style="font-size:13px;font-weight:500">When you need control</span>
+      </div>
+      <ul>
+        <li>Multiple data sources need unified access</li>
+        <li>Session context matters (repeat users, personalization)</li>
+        <li>Freshness, trust, provenance need to be weighted</li>
+        <li>You need to explain why an answer was given</li>
+        <li>You're building something others will build on top of</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-mcp">MCP</span>
+        <span style="font-size:13px;font-weight:500">When data is live</span>
+      </div>
+      <ul>
+        <li>Real-time data — APIs, file system, calendar, email</li>
+        <li>The model needs to decide what to fetch</li>
+        <li>IDE agents, coding assistants, personal assistants</li>
+        <li>Anthropic model stack (Claude) — MCP is native</li>
+        <li>Acceptable to have non-deterministic retrieval</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-gk">GraphRAG</span>
+        <span style="font-size:13px;font-weight:500">When relationships matter</span>
+      </div>
+      <ul>
+        <li>Multi-hop reasoning is core (A → B → C chains)</li>
+        <li>Domain is graph-shaped: biomedical, supply chain, org hierarchy</li>
+        <li>You have budget to maintain graph construction pipeline</li>
+        <li>Flat vector retrieval keeps missing connections</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-kg">Knowledge Graph</span>
+        <span style="font-size:13px;font-weight:500">When precision is mandatory</span>
+      </div>
+      <ul>
+        <li>Compliance, legal, regulatory — facts must be exact and auditable</li>
+        <li>Relationships must be human-curated, not inferred</li>
+        <li>SPARQL/Cypher queries are required</li>
+        <li>You can afford the curation cost</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-head">
+        <span class="badge t-cache">Semantic Cache</span>
+        <span style="font-size:13px;font-weight:500">Always add this</span>
+      </div>
+      <ul>
+        <li>Add to any architecture at any scale</li>
+        <li>High-traffic, cost-sensitive deployments</li>
+        <li>Domain with repeated similar queries</li>
+        <li>CDL includes this — you get it for free</li>
+        <li>Never use as standalone — it's a component, not a system</li>
+      </ul>
+    </div>
+
+    <div class="verdict-card" style="border-color:var(--blue);background:var(--blue-light)">
+      <div class="verdict-head">
+        <span style="font-size:13px;font-weight:500;color:var(--blue)">The honest summary</span>
+      </div>
+      <ul>
+        <li style="color:var(--blue)">RAG → good enough for most demos</li>
+        <li style="color:var(--blue)">CDL → right architecture for production agents</li>
+        <li style="color:var(--blue)">MCP → right protocol for live-data tools</li>
+        <li style="color:var(--blue)">CDL + MCP → what serious production systems combine</li>
+        <li style="color:var(--blue)">GraphRAG → only if relationships are your core problem</li>
+        <li style="color:var(--blue)">KG → only if exactness and auditability is mandatory</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
